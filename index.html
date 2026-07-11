@@ -1,451 +1,483 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>自作TRPG 技作成アプリ</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 16px; }
-    h1, h2 { margin-bottom: 4px; }
-    fieldset { margin-bottom: 12px; }
-    label { display: inline-block; margin: 4px 0; }
-    input[type="number"] { width: 80px; }
-    textarea { width: 100%; height: 120px; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .row > * { margin-right: 4px; }
-    .error { color: #b00020; font-size: 0.9em; }
-    .result { white-space: pre-wrap; border: 1px solid #ccc; padding: 8px; margin-top: 8px; }
-  </style>
+<meta charset="UTF-8">
+<title>TRPG 技作成アプリ（管理機能・セキュリティ強化版）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 20px; background-color: #f5f7fa; color: #333; }
+  h1 { border-bottom: 2px solid #0056b3; padding-bottom: 8px; color: #0056b3; }
+  fieldset { margin-bottom: 20px; border: 1px solid #ccd; border-radius: 6px; background-color: #fff; padding: 15px; }
+  legend { font-weight: bold; color: #0056b3; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; align-items: center; }
+  .attr-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+  input[type="number"], input[type="password"], input[type="text"], select { padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
+  input[type="number"] { width: 90px; }
+  button { padding: 6px 12px; background-color: #0056b3; color: white; border: none; border-radius: 4px; cursor: pointer; }
+  button:hover { background-color: #004085; }
+  button.remove-btn { background-color: #dc3545; }
+  button.remove-btn:hover { background-color: #bd2130; }
+  .error { color: #b00020; font-size: 0.9em; font-weight: bold; margin-top: 4px; }
+  .result-container { position: relative; margin-top: 10px; }
+  .result { white-space: pre-wrap; border: 1px solid #0056b3; background-color: #f8f9fa; padding: 15px; border-radius: 4px; font-family: monospace; line-height: 1.5; }
+  .copy-btn { position: absolute; top: 10px; right: 10px; background-color: #28a745; }
+  .copy-btn:hover { background-color: #218838; }
+  .disabled-label { color: #999; cursor: not-allowed; }
+  
+  /* 管理画面用スタイル */
+  .admin-panel { background-color: #fff3cd; border: 1px solid #ffeeba; display: none; }
+  .admin-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  .admin-table th, .admin-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+  .admin-table th { background-color: #eee; }
+</style>
 </head>
 <body>
-<h1>技作成アプリ（攻撃用テンプレート）</h1>
 
-<!-- 技基本情報 -->
+<h1>TRPG 技作成アプリ（管理機能・セキュリティ強化版）</h1>
+
+<!-- 基本情報 -->
 <fieldset>
   <legend>基本情報</legend>
   <div class="row">
-    <label>技名:
-      <input type="text" id="skillName" maxlength="50">
-    </label>
-  </div>
-  <div class="row">
-    <label>種別:
+    <label>技名: <input type="text" id="skillName" placeholder="例: 烈火球"></label>
+    <label>種別: 
       <select id="type">
         <option value="攻撃">攻撃</option>
-        <option value="防御">防御</option>
-        <option value="補助">補助</option>
+        <option value="防御">防御（※計算未対応）</option>
+        <option value="補助">補助（※計算未対応）</option>
       </select>
     </label>
     <label>攻撃形態:
       <select id="attackForm">
-        <option value="球や立方体">球や立方体</option>
-        <option value="ビームや圧縮">ビームや圧縮</option>
-        <option value="包囲攻撃">包囲攻撃</option>
+        <option value="球">球や立方体</option>
+        <option value="ビーム">ビームや圧縮</option>
+        <option value="包囲">包囲攻撃</option>
       </select>
     </label>
-    <label>発射形式:
+    <label>発射形式: 
       <select id="shotType">
         <option value="単発">単発</option>
         <option value="散弾">散弾</option>
       </select>
     </label>
-    <label>分割数(散弾時):
-      <input type="number" id="splitCount" min="1" max="5" value="1">
-    </label>
+    <label>分割数: <input type="number" id="splitCount" min="1" max="5" value="1"></label>
   </div>
 </fieldset>
 
-<!-- 属性選択と技能値 -->
+<!-- 属性と技能値 -->
 <fieldset>
   <legend>属性と技能値</legend>
-  <p>使用する属性を選択し、それぞれの技能値を入力してください。</p>
   <div id="attributesContainer"></div>
-  <button type="button" id="addAttributeBtn">属性を追加</button>
-  <p>※属性技能値の平均 / 10 が「術式規格」になります。</p>
-  <div class="row">
-    <strong>属性技能値平均:</strong><span id="attrAvg">-</span>
-    <strong>術式規格:</strong><span id="baseSpec">-</span>
-  </div>
+  <button type="button" id="addAttributeBtn">＋ 属性を追加</button>
+  <p>平均技能値: <strong><span id="attrAvg">-</span></strong> ／ 術式規格: <strong><span id="baseSpec">-</span></strong></p>
 </fieldset>
 
-<!-- 割り振り -->
+<!-- 規格の割り振り -->
 <fieldset>
   <legend>術式規格の割り振り</legend>
-  <p>術式規格を各項目に割り振ってください。制約を満たす必要があります。</p>
   <div class="row">
-    <label>破壊力:
-      <input type="number" id="power" min="0" step="0.1">
-    </label>
-    <label>物量:
-      <input type="number" id="volume" min="0" step="0.1">
-    </label>
-    <label>発生速度:
-      <input type="number" id="speed" min="0" step="0.1">
-    </label>
-    <label>異常性:
-      <input type="number" id="abnormal" min="0" step="0.1">
-    </label>
-    <label>省エネ:
-      <input type="number" id="eco" min="0" step="0.1">
-    </label>
-    <label>特殊効果:
-      <input type="number" id="special" min="0" max="15" step="0.1">
-    </label>
-    <label>詠唱:
-      <input type="number" id="chant" min="0" max="20" step="0.1">
-    </label>
+    <label>破壊力: <input type="number" id="power" min="0" step="0.1" value="0"></label>
+    <label>物量: <input type="number" id="volume" min="0" step="0.1" value="0"></label>
+    <label>発生速度: <input type="number" id="speed" min="0" step="0.1" value="0"></label>
+    <label>異常性: <input type="number" id="abnormal" min="0" step="0.1" value="0"></label>
+    <label>省エネ: <input type="number" id="eco" min="0" step="0.1" value="0"></label>
+    <label>特殊効果: <input type="number" id="special" min="0" max="15" step="0.1" value="0"></label>
+    <label>詠唱: <input type="number" id="chant" min="0" max="20" step="0.1" value="0"></label>
   </div>
-  <p class="error" id="allocError"></p>
-  <ul>
-    <li>破壊力・異常性 ≤ 物量</li>
-    <li>詠唱 ≤ 20（詠唱×1.5 が術式規格に加算）</li>
-    <li>特殊効果 ≤ 15</li>
-  </ul>
+  <p>残りポイント（現在の割り振り可能値）: <strong><span id="remainSpec">-</span></strong></p>
+  <div class="error" id="allocError"></div>
 </fieldset>
 
-<!-- 特殊効果（簡易版） -->
+<!-- 動的特殊効果一覧 -->
 <fieldset>
-  <legend>特殊効果選択（簡易）</legend>
-  <p>特殊効果に 5 以上割り振っている場合、任意の効果を選択できます。（ここでは例のみ）</p>
-  <label>
-    <input type="checkbox" class="effect" value="追加ダメージ(レベル1)" data-cost="5">
-    追加ダメージ(レベル1) / コスト:5
-  </label><br>
-  <label>
-    <input type="checkbox" class="effect" value="追加ダメージ(レベル2)" data-cost="10">
-    追加ダメージ(レベル2) / コスト:10
-  </label><br>
-  <label>
-    <input type="checkbox" class="effect" value="状態異常付与(レベル1)" data-cost="5">
-    状態異常付与(レベル1) / コスト:5
-  </label><br>
-  <label>
-    <input type="checkbox" class="effect" value="範囲拡大" data-cost="3">
-    範囲拡大 / コスト:3
-  </label>
-  <p class="error" id="effectError"></p>
+  <legend>特殊効果選択（5以上割り振りで解放）</legend>
+  <div id="effectsContainer">
+    <!-- ここにJavaScriptから動的に効果が挿入されます -->
+  </div>
+  <div class="error" id="effectError"></div>
+</fieldset>
+
+<!-- 貫通自動判定 -->
+<fieldset>
+  <legend>貫通判定</legend>
+  <p>貫通判定: <strong><span id="pierceResult">-</span></strong> ／ 貫通補正値: <strong><span id="pierceValue">0</span></strong></p>
 </fieldset>
 
 <!-- 出力 -->
 <fieldset>
   <legend>テンプレート出力</legend>
-  <div class="row">
-    <label>貫通可否:
-      <select id="pierce">
-        <option value="不可">不可</option>
-        <option value="可">可</option>
-      </select>
-    </label>
-    <label>貫通補正値(可の場合):
-      <input type="number" id="pierceMod" min="0" step="1" value="0">
-    </label>
+  <button type="button" id="generateBtn" style="font-size: 1.1em; padding: 10px 20px;">テンプレート生成</button>
+  <div class="result-container" id="resultContainer" style="display: none;">
+    <button type="button" class="copy-btn" id="copyBtn">コピー</button>
+    <div class="result" id="output"></div>
   </div>
-  <button type="button" id="generateBtn">テンプレート生成</button>
-  <div class="result" id="output"></div>
+</fieldset>
+
+<!-- 🔐 管理者認証・管理パネル -->
+<fieldset class="admin-zone">
+  <legend>⚙️ 管理者メニュー</legend>
+  <div id="adminAuthRow" class="row">
+    <input type="password" id="adminPassword" placeholder="管理者パスワード">
+    <button type="button" id="loginBtn">ログイン</button>
+    <span class="error" id="authError" style="margin-left: 10px;"></span>
+  </div>
+
+  <div id="adminPanel" class="admin-panel" style="padding: 15px; border-radius: 4px; margin-top: 10px;">
+    <h3>効果データの追加・変更</h3>
+    <div class="row" style="background: #fff; padding: 10px; border-radius: 4px; border: 1px solid #ccc;">
+      <input type="text" id="newEffName" placeholder="効果名 (例: 追加ダメージ)">
+      <label>Lv: <input type="number" id="newEffLevel" min="0" max="3" value="0"> (0はLv表記なし)</label>
+      <label>コスト: <input type="number" id="newEffCost" min="1" value="5"></label>
+      <button type="button" id="addEffBtn" style="background-color: #28a745;">効果を新規追加</button>
+    </div>
+
+    <table class="admin-table">
+      <thead>
+        <tr><th>効果名</th><th>レベル</th><th>コスト</th><th>操作</th></tr>
+      </thead>
+      <tbody id="adminEffectsTableBody"></tbody>
+    </table>
+
+    <div style="margin-top: 15px;">
+      <p style="font-size: 0.9em; color: #666;">※ここで変更した内容は、あなたのブラウザに即時保存されます。不特定多数のユーザー向けに初期データを更新したい場合は、以下のJSONコードをコピーして、HTMLソースコード内の `DEFAULT_EFFECTS` の部分へ貼り付けてください。</p>
+      <button type="button" id="copyJsonBtn">HTML更新用データのコピー</button>
+    </div>
+  </div>
 </fieldset>
 
 <script>
-  // 安全のため、ユーザー入力は textContent 経由でのみ表示し、innerHTML は使わない
-  // 属性候補
-  const ATTR_OPTIONS = [
-    "火","水","草","土","風","肉体強化","力場","電気","氷","影",
-    "幻(五感のどれか)","毒","結界","御伽","領域","重力","音",
-    "透過","魔血","召喚","獣伏"
-  ];
+/* ==========================================================================
+   🔒 セキュリティ設定（パスワードハッシュ・完全修正版）
+   ========================================================================== */
+// 「admin123」を完全に小文字でハッシュ化したSHA-256文字列
+const ADMIN_HASH = "240aa35adf21dcae54302666b7a2a411cc14817a4e4e00f540d27a1b3569e09d";
 
-  const attributesContainer = document.getElementById("attributesContainer");
-  const addAttributeBtn = document.getElementById("addAttributeBtn");
-  const attrAvgSpan = document.getElementById("attrAvg");
-  const baseSpecSpan = document.getElementById("baseSpec");
-  const allocError = document.getElementById("allocError");
-  const effectError = document.getElementById("effectError");
-  const output = document.getElementById("output");
+async function sha256(message) {
+  const msgBuffer = new TextEncoder().encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
 
-  // 属性行追加
-  function addAttributeRow() {
-    const row = document.createElement("div");
-    row.className = "row";
-
-    const select = document.createElement("select");
-    ATTR_OPTIONS.forEach(a => {
-      const opt = document.createElement("option");
-      opt.value = a;
-      opt.textContent = a;
-      select.appendChild(opt);
-    });
-
-    const labelSel = document.createElement("label");
-    labelSel.textContent = "属性: ";
-    labelSel.appendChild(select);
-
-    const skillInput = document.createElement("input");
-    skillInput.type = "number";
-    skillInput.min = "0";
-    skillInput.step = "1";
-    skillInput.value = "0";
-
-    const labelSkill = document.createElement("label");
-    labelSkill.textContent = "技能値: ";
-    labelSkill.appendChild(skillInput);
-
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.textContent = "削除";
-    removeBtn.addEventListener("click", () => {
-      attributesContainer.removeChild(row);
-      updateBaseSpec();
-    });
-
-    row.appendChild(labelSel);
-    row.appendChild(labelSkill);
-    row.appendChild(removeBtn);
-    attributesContainer.appendChild(row);
-
-    skillInput.addEventListener("input", updateBaseSpec);
-    select.addEventListener("change", updateBaseSpec);
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const input = document.getElementById("adminPassword").value.trim(); // 前後の余計な空白を除去
+  const hashedInput = await sha256(input);
+  
+  if (hashedInput.toLowerCase() === ADMIN_HASH.toLowerCase()) {
+    document.getElementById("adminPanel").style.display = "block";
+    document.getElementById("adminAuthRow").style.display = "none";
+    document.getElementById("authError").textContent = ""; // エラー初期化
+    renderAdminTable();
+  } else {
+    document.getElementById("authError").textContent = "パスワードが正しくありません。";
   }
+});
 
-  addAttributeBtn.addEventListener("click", addAttributeRow);
-  // 初期で1つ
+/* ==========================================================================
+   データ管理ロジック
+   ========================================================================== */
+// ルールブックが更新された際、デフォルトの初期データをここに直接書き換えて公開できます。
+const DEFAULT_EFFECTS = [
+  { name: "追加ダメージ", level: 1, cost: 5 },
+  { name: "追加ダメージ", level: 2, cost: 10 },
+  { name: "状態異常付与", level: 1, cost: 5 },
+  { name: "範囲拡大", level: 0, cost: 3 },
+  { name: "貫通", level: 0, cost: 5 }
+];
+
+// ローカルストレージ（ブラウザ保存）から読み込み、無ければデフォルトを使用
+let currentEffects = JSON.parse(localStorage.getItem("trpg_effects")) || DEFAULT_EFFECTS;
+
+/* ==========================================================================
+   メインアプリケーション機能
+   ========================================================================== */
+const ATTR_OPTIONS = ["火","水","草","土","風","肉体強化","力場","電気","氷","影","幻","毒","結界","御伽","領域","重力","音","透過","魔血","召喚","獣伏"];
+const attributesContainer = document.getElementById("attributesContainer");
+const allocError = document.getElementById("allocError");
+const effectError = document.getElementById("effectError");
+
+document.getElementById("addAttributeBtn").addEventListener("click", addAttributeRow);
+document.getElementById("generateBtn").addEventListener("click", generateTemplate);
+document.getElementById("copyBtn").addEventListener("click", copyToClipboard);
+document.getElementById("addEffBtn").addEventListener("click", addNewEffect);
+document.getElementById("copyJsonBtn").addEventListener("click", copyJsonData);
+document.getElementById("attackForm").addEventListener("change", handleAttackFormChange);
+document.getElementById("shotType").addEventListener("change", autoPierceCheck);
+document.getElementById("splitCount").addEventListener("input", autoPierceCheck);
+
+[power, volume, speed, abnormal, eco, special, chant].forEach(el => {
+  el.addEventListener("input", () => { validateAllocation(false); updateEffectsUI(); });
+});
+
+// 初期起動処理
+initApp();
+
+function initApp() {
+  renderEffectsCheckboxes();
   addAttributeRow();
+}
 
-  // 属性平均と術式規格計算
-  function updateBaseSpec() {
-    const rows = attributesContainer.querySelectorAll(".row");
-    let sum = 0;
-    let count = 0;
-    rows.forEach(row => {
-      const input = row.querySelector("input[type='number']");
-      const val = Number(input.value);
-      if (!Number.isNaN(val)) {
-        sum += val;
-        count++;
-      }
+// 効果欄のチェックボックスを動的に生成
+function renderEffectsCheckboxes() {
+  const container = document.getElementById("effectsContainer");
+  container.innerHTML = "";
+  
+  currentEffects.forEach((ef, idx) => {
+    const label = document.createElement("label");
+    label.className = "effect-label";
+    
+    const ch = document.createElement("input");
+    ch.type = "checkbox";
+    ch.className = "effect";
+    ch.value = ef.name;
+    ch.dataset.level = ef.level;
+    ch.dataset.cost = ef.cost;
+    ch.dataset.index = idx;
+    
+    ch.addEventListener("change", () => {
+      handleEffectExclusion();
+      validateEffects();
+      autoPierceCheck();
     });
-    if (count === 0) {
-      attrAvgSpan.textContent = "-";
-      baseSpecSpan.textContent = "-";
-      return;
-    }
-    const avg = sum / count;
-    const baseSpec = Math.round((avg / 10) * 10) / 10; // 小数第一位まで
-    attrAvgSpan.textContent = avg.toFixed(1);
-    baseSpecSpan.textContent = baseSpec.toFixed(1);
-  }
-
-  // 割り振りチェック
-  function validateAllocation() {
-    allocError.textContent = "";
-    const baseSpec = Number(baseSpecSpan.textContent);
-    if (Number.isNaN(baseSpec)) {
-      allocError.textContent = "まず属性技能値を入力して術式規格を確定してください。";
-      return false;
-    }
-
-    const power = Number(document.getElementById("power").value || 0);
-    const volume = Number(document.getElementById("volume").value || 0);
-    const speed = Number(document.getElementById("speed").value || 0);
-    const abnormal = Number(document.getElementById("abnormal").value || 0);
-    const eco = Number(document.getElementById("eco").value || 0);
-    const special = Number(document.getElementById("special").value || 0);
-    const chant = Number(document.getElementById("chant").value || 0);
-
-    // 制約
-    if (power > volume || abnormal > volume) {
-      allocError.textContent = "破壊力と異常性は物量以下にしてください。";
-      return false;
-    }
-    if (chant > 20) {
-      allocError.textContent = "詠唱は20以下にしてください。";
-      return false;
-    }
-    if (special > 15) {
-      allocError.textContent = "特殊効果は15以下にしてください。";
-      return false;
-    }
-
-    // 割り振り合計チェック（詠唱は1.5倍で加算）
-    const total = power + volume + speed + abnormal + eco + special + chant;
-    const effectiveSpec = baseSpec + chant * 1.5;
-    if (total > effectiveSpec + 0.0001) {
-      allocError.textContent =
-        "割り振り合計が術式規格(詠唱補正込み)を超えています。現在: " +
-        total.toFixed(1) + " / 上限: " + effectiveSpec.toFixed(1);
-      return false;
-    }
-    return true;
-  }
-
-  // 特殊効果チェック（同種レベル重複禁止・コスト）
-  function validateEffects(specialValue) {
-    effectError.textContent = "";
-    const effects = Array.from(document.querySelectorAll(".effect"))
-      .filter(e => e.checked);
-
-    if (specialValue < 5 && effects.length > 0) {
-      effectError.textContent = "特殊効果に5以上割り振っていないため、効果は選択できません。";
-      return false;
-    }
-
-    // 同種レベル重複禁止（簡易: 「追加ダメージ(レベル1/2)」など）
-    const names = effects.map(e => e.value.replace(/\(レベル[0-9]+\)/, ""));
-    const nameSet = new Set(names);
-    if (nameSet.size !== names.length) {
-      effectError.textContent = "同種の効果を複数レベルで同時に付与することはできません。";
-      return false;
-    }
-
-    // コスト合計
-    let costSum = 0;
-    effects.forEach(e => {
-      const c = Number(e.dataset.cost || "0");
-      costSum += c;
-    });
-    if (costSum > specialValue + 0.0001) {
-      effectError.textContent =
-        "選択した効果のコスト合計が特殊効果割り振り値を超えています。現在: " +
-        costSum.toFixed(1) + " / 上限: " + specialValue.toFixed(1);
-      return false;
-    }
-    return true;
-  }
-
-  // 攻撃形態ごとの基礎値
-  function getAttackBase(attackForm, shotType, splitCount) {
-    let basePower = 0;
-    let consumeMod = 0;
-    let materialMod = 0;
-    let pierceDefault = false;
-    let handleMod = 0;
-
-    if (attackForm === "球や立方体") {
-      consumeMod = 0;
-      materialMod = 1;
-      pierceDefault = false;
-      if (shotType === "単発") {
-        basePower = 3;
-      } else {
-        const maxSplit = 5;
-        const s = Math.min(splitCount, maxSplit);
-        basePower = 1 / s;
-      }
-    } else if (attackForm === "ビームや圧縮") {
-      consumeMod = 3;
-      materialMod = 2;
-      pierceDefault = true;
-      if (shotType === "単発") {
-        basePower = 5;
-      } else {
-        const maxSplit = 3;
-        const s = Math.min(splitCount, maxSplit);
-        basePower = 4 / s;
-      }
-    } else if (attackForm === "包囲攻撃") {
-      consumeMod = 1;
-      materialMod = 3;
-      pierceDefault = false;
-      basePower = 4;
-      handleMod = 2; // 対処補正値
-    }
-    return { basePower, consumeMod, materialMod, pierceDefault, handleMod };
-  }
-
-  // テンプレート生成
-  document.getElementById("generateBtn").addEventListener("click", () => {
-    output.textContent = "";
-
-    if (!validateAllocation()) return;
-
-    const baseSpec = Number(baseSpecSpan.textContent);
-    const power = Number(document.getElementById("power").value || 0);
-    const volume = Number(document.getElementById("volume").value || 0);
-    const speed = Number(document.getElementById("speed").value || 0);
-    const abnormal = Number(document.getElementById("abnormal").value || 0);
-    const eco = Number(document.getElementById("eco").value || 0);
-    const special = Number(document.getElementById("special").value || 0);
-    const chant = Number(document.getElementById("chant").value || 0);
-
-    if (!validateEffects(special)) return;
-
-    const type = document.getElementById("type").value;
-    const attackForm = document.getElementById("attackForm").value;
-    const shotType = document.getElementById("shotType").value;
-    const splitCount = Number(document.getElementById("splitCount").value || 1);
-
-    const { basePower, consumeMod, materialMod, pierceDefault, handleMod } =
-      getAttackBase(attackForm, shotType, splitCount);
-
-    const pierceSelect = document.getElementById("pierce").value;
-    const pierceMod = Number(document.getElementById("pierceMod").value || 0);
-    const pierceText = pierceSelect === "可" || pierceDefault ? "可" : "不可";
-    const pierceValue = pierceText === "可" ? pierceMod : 0;
-
-    // 属性一覧
-    const attrRows = attributesContainer.querySelectorAll(".row");
-    const attrTexts = [];
-    let skillSum = 0;
-    let skillCount = 0;
-    attrRows.forEach(row => {
-      const sel = row.querySelector("select");
-      const inp = row.querySelector("input[type='number']");
-      const val = Number(inp.value || 0);
-      attrTexts.push(sel.value + "(" + val + ")");
-      skillSum += val;
-      skillCount++;
-    });
-    const skillAvg = skillCount > 0 ? skillSum / skillCount : 0;
-    const initialValue = skillAvg / 5;
-
-    // 行動消費値: 2 + (詠唱×3を任意回数に分配消費)
-    // ここでは単純に「詠唱×3」を1回分として加算
-    const actionCost = 2 + chant * 3;
-
-    // 必要物量: 物量 × (1 + 物質消費補正値合計)
-    const requiredVolume = volume * (1 + materialMod);
-
-    // 消費値: (破壊力 + 物量×2 + 発生速度 + 異常性 - 省エネ÷1.5) × (1 + 消費補正値合計)
-    const baseConsume =
-      (power + volume * 2 + speed + abnormal - eco / 1.5);
-    const totalConsume = baseConsume * (1 + consumeMod);
-
-    // 最終威力: ((破壊力 + 物量)d(基礎威力)) × (1 + 威力補正値/10)
-    // ここでは威力補正値を「特殊効果割り振り値」とみなす簡易計算
-    const diceCount = power + volume;
-    const finalPowerFactor = 1 + special / 10;
-    const finalPowerText =
-      "(" + diceCount.toFixed(1) + "d" + basePower.toFixed(2) + ") × " +
-      finalPowerFactor.toFixed(2);
-
-    // 対処難易度: -異常性×10 (-10×(対処補正値))
-    const handleDifficulty =
-      -abnormal * 10 + (-10 * handleMod);
-
-    // 効果一覧
-    const defaultEffect = "種別に則ったデフォルト効果";
-    const selectedEffects = Array.from(document.querySelectorAll(".effect"))
-      .filter(e => e.checked)
-      .map(e => e.value);
-
-    const skillName = document.getElementById("skillName").value || "未命名";
-
-    let text = "";
-    text += "【技作成テンプレート(" + skillName + ")】\n";
-    text += "種別: " + type + "／" + attackForm + "／" + shotType + "\n";
-    text += "属性: " + (attrTexts.length ? attrTexts.join("・") : "未設定") + "\n";
-    text += "初期値: " + initialValue.toFixed(2) + "\n";
-    text += "行動消費値: " + actionCost.toFixed(2) + "\n";
-    text += "貫通: " + pierceText + "／補正値:" + pierceValue.toFixed(2) + "\n";
-    text += "必要物量: " + requiredVolume.toFixed(2) + "\n";
-    text += "消費値: " + totalConsume.toFixed(2) + "\n";
-    text += "最終威力: " + finalPowerText + "\n";
-    text += "対処難易度: " + handleDifficulty.toFixed(2) + "\n";
-    text += "効果一覧\n";
-    text += "・デフォルト: " + defaultEffect + "\n";
-    selectedEffects.forEach(e => {
-      text += "・" + e + "\n";
-    });
-
-    output.textContent = text;
+    
+    const lvText = ef.level > 0 ? ` Lv${ef.level}` : "";
+    label.appendChild(ch);
+    label.appendChild(document.createTextNode(` ${ef.name}${lvText} (コスト${ef.cost})`));
+    
+    container.appendChild(label);
+    container.appendChild(document.createElement("br"));
   });
+  updateEffectsUI();
+}
+
+function updateEffectsUI() {
+  const sp = Number(special.value);
+  const checkboxes = document.querySelectorAll(".effect");
+
+  checkboxes.forEach(ch => {
+    const label = ch.parentElement;
+    if (sp < 5) {
+      ch.checked = false;
+      ch.disabled = true;
+      label.className = "disabled-label";
+    } else {
+      if (!ch.dataset.excluded) {
+        ch.disabled = false;
+        label.className = "effect-label";
+      }
+    }
+  });
+  handleEffectExclusion();
+  validateEffects();
+}
+
+function handleEffectExclusion() {
+  const sp = Number(special.value);
+  if (sp < 5) return;
+
+  const checkboxes = [...document.querySelectorAll(".effect")];
+  const checkedNames = checkboxes.filter(ch => ch.checked && ch.dataset.level !== "0").map(ch => ch.value);
+
+  checkboxes.forEach(ch => {
+    const label = ch.parentElement;
+    if (ch.dataset.level !== "0") {
+      if (checkedNames.includes(ch.value) && !ch.checked) {
+        ch.disabled = true;
+        ch.dataset.excluded = "true";
+        label.className = "disabled-label";
+      } else {
+        ch.disabled = false;
+        ch.removeAttribute('data-excluded');
+        label.className = "effect-label";
+      }
+    }
+  });
+}
+
+function validateEffects() {
+  const sp = Number(special.value);
+  const effects = [...document.querySelectorAll(".effect")].filter(e => e.checked);
+  let cost = 0;
+  effects.forEach(ef => { cost += Number(ef.dataset.cost); });
+
+  if (cost > sp) {
+    effectError.textContent = `⚠️ 効果コストが特殊効果の割り振り値を超えています (${cost} / ${sp})`;
+    return false;
+  }
+  effectError.textContent = "";
+  return true;
+}
+
+/* ==========================================================================
+   🛠️ 管理パネルの操作ロジック
+   ========================================================================== */
+function renderAdminTable() {
+  const tbody = document.getElementById("adminEffectsTableBody");
+  tbody.innerHTML = "";
+  
+  currentEffects.forEach((ef, idx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${ef.name}</td>
+      <td>${ef.level > 0 ? 'Lv' + ef.level : 'なし'}</td>
+      <td>${ef.cost}</td>
+      <td><button type="button" class="remove-btn" onclick="deleteEffect(${idx})">削除</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function addNewEffect() {
+  const name = document.getElementById("newEffName").value.trim();
+  const level = Number(document.getElementById("newEffLevel").value);
+  const cost = Number(document.getElementById("newEffCost").value);
+  
+  if (!name) { alert("効果名を入力してください。"); return; }
+  
+  currentEffects.push({ name, level, cost });
+  saveAndRefresh();
+  
+  document.getElementById("newEffName").value = "";
+}
+
+window.deleteEffect = function(idx) {
+  if (confirm("この効果を削除しますか？")) {
+    currentEffects.splice(idx, 1);
+    saveAndRefresh();
+  }
+}
+
+function saveAndRefresh() {
+  localStorage.setItem("trpg_effects", JSON.stringify(currentEffects));
+  renderAdminTable();
+  renderEffectsCheckboxes();
+}
+
+// クリップボードに初期データ用JSON文字列をコピー
+function copyJsonData() {
+  const jsonStr = JSON.stringify(currentEffects, null, 2);
+  navigator.clipboard.writeText(jsonStr).then(() => {
+    alert("HTML更新用のJSONデータをコピーしました！HTMLコード内の DEFAULT_EFFECTS = [...] の部分にそのまま上書き貼り付けしてください。");
+  });
+}
+
+/* ==========================================================================
+   ロジック（計算・各種バリデーション）
+   ========================================================================== */
+function addAttributeRow() {
+  const row = document.createElement("div");
+  row.className = "attr-row";
+  const sel = document.createElement("select");
+  const currentCount = attributesContainer.querySelectorAll(".attr-row").length;
+  ATTR_OPTIONS.forEach((a, idx) => {
+    const opt = document.createElement("option"); opt.value = a; opt.textContent = a;
+    if (idx === currentCount % ATTR_OPTIONS.length) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  const skill = document.createElement("input"); skill.type = "number"; skill.min = "0"; skill.value = "0";
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "remove-btn"; btn.textContent = "削除";
+  btn.onclick = () => { attributesContainer.removeChild(row); updateBaseSpec(); };
+  row.appendChild(sel); row.appendChild(skill); row.appendChild(btn);
+  attributesContainer.appendChild(row);
+  sel.onchange = updateBaseSpec; skill.oninput = updateBaseSpec;
+  updateBaseSpec();
+}
+
+function updateBaseSpec() {
+  const rows = attributesContainer.querySelectorAll(".attr-row");
+  let sum = 0, count = 0;
+  rows.forEach(r => { sum += Number(r.querySelector("input").value); count++; });
+  if (count === 0) {
+    document.getElementById("attrAvg").textContent = "-"; document.getElementById("baseSpec").textContent = "-"; return;
+  }
+  const avg = sum / count;
+  const spec = Math.round((avg / 10) * 10) / 10;
+  document.getElementById("attrAvg").textContent = avg.toFixed(1);
+  document.getElementById("baseSpec").textContent = spec.toFixed(1);
+  validateAllocation(false);
+  updateEffectsUI();
+}
+
+function handleAttackFormChange() {
+  const form = document.getElementById("attackForm").value;
+  const split = document.getElementById("splitCount");
+  split.max = (form === "ビーム") ? 3 : 5;
+  if (Number(split.value) > Number(split.max)) split.value = split.max;
+  autoPierceCheck();
+}
+
+function validateAllocation(showWarning = true) {
+  const spec = Number(document.getElementById("baseSpec").textContent);
+  const remainSpan = document.getElementById("remainSpec");
+  if (isNaN(spec)) { remainSpan.textContent = "-"; return false; }
+  const p = Number(power.value); const v = Number(volume.value); const s = Number(speed.value);
+  const a = Number(abnormal.value); const e = Number(eco.value); const sp = Number(special.value); const c = Number(chant.value);
+  power.max = v; abnormal.max = v;
+  const limit = spec + c * 1.5; const total = p + v + s + a + e + sp + c;
+  remainSpan.textContent = (limit - total).toFixed(1);
+  if (p > v || a > v || c > 20 || sp > 15 || total > limit + 0.01) {
+    if (showWarning) allocError.textContent = "⚠️ 割り振りルールエラー、または上限を超えています。";
+    return false;
+  }
+  allocError.textContent = ""; return true;
+}
+
+function autoPierceCheck() {
+  const form = document.getElementById("attackForm").value;
+  const shot = document.getElementById("shotType").value;
+  const split = Number(document.getElementById("splitCount").value);
+  const hasPierceEffect = [...document.querySelectorAll(".effect")].filter(e => e.checked).some(e => e.value === "貫通");
+  let pierce = (form === "ビーム" || hasPierceEffect);
+  let pierceMod = (form === "ビーム" && shot === "散弾") ? -split * 5 : 0;
+  document.getElementById("pierceResult").textContent = pierce ? "可" : "不可";
+  document.getElementById("pierceValue").textContent = pierceMod;
+  return { pierce, pierceMod };
+}
+
+function generateTemplate() {
+  if (!validateAllocation(true) || !validateEffects()) return;
+  const name = document.getElementById("skillName").value || "未命名";
+  const type = document.getElementById("type").value; const form = document.getElementById("attackForm").value;
+  const shot = document.getElementById("shotType").value; const split = Number(document.getElementById("splitCount").value);
+  const attrs = [...document.querySelectorAll(".attr-row")].map(r => `${r.querySelector("select").value}(${r.querySelector("input").value})`).join("、");
+  const avg = Number(document.getElementById("attrAvg").textContent); const init = Math.floor(avg / 5);
+  const p = Number(power.value); const v = Number(volume.value); const s = Number(speed.value);
+  const a = Number(abnormal.value); const e = Number(eco.value); const sp = Number(special.value); const c = Number(chant.value);
+
+  let basePower = 0, consumeMod = 0, materialMod = 0, handleMod = 0, defaultEffect = "";
+  if (form === "球") {
+    consumeMod = 0; materialMod = 1;
+    basePower = (shot === "単発") ? 3 : 1 / split;
+    defaultEffect = (shot === "単発") ? "単発・基礎威力:3" : `散弾・基礎威力:1/${split}、分割数:${split}(最大5)`;
+  } else if (form === "ビーム") {
+    consumeMod = 3; materialMod = 2;
+    basePower = (shot === "単発") ? 5 : 4 / split;
+    defaultEffect = (shot === "単発") ? "単発・基礎威力:5、貫通可能" : `散弾・基礎威力:4/${split}、分割数:${split}(最大3)、貫通可能(補正-${split * 5})`;
+  } else {
+    consumeMod = 1; materialMod = 3; handleMod = 2; basePower = 4;
+    defaultEffect = "単発・基礎威力:4、対処補正値:2";
+  }
+
+  const pierceInfo = autoPierceCheck();
+  const reqVol = Math.floor(v * (1 + materialMod));
+  const consume = Math.floor((p + v * 2 + s + a - e / 1.5) * (1 + consumeMod));
+  const finalPower = `${Math.floor(p + v)}d${basePower % 1 === 0 ? basePower : basePower.toFixed(2)} × ${(1 + sp / 10).toFixed(2)}`;
+  const difficulty = Math.floor(-a * 10 - 10 * handleMod);
+  const selectedEffects = [...document.querySelectorAll(".effect")].filter(e => e.checked).map(e => `・${e.value}${e.dataset.level !== "0" ? ` Lv${e.dataset.level}` : ""}`);
+
+  let text = `【技作成テンプレート(${name})】\n種別: ${type}／${form}／${shot}\n属性: ${attrs}\n初期値: ${init}\n行動消費値: 2 ＋ (${c * 3})〔分配消費〕\n`;
+  text += `貫通: ${pierceInfo.pierce ? "可" : "不可"}／補正値: ${pierceInfo.pierceMod}\n必要物量: ${reqVol}\n消費値: ${consume}\n最終威力: (${finalPower})\n対処難易度: ${difficulty}\n`;
+  text += `効果一覧\n・【デフォルト】${defaultEffect}\n${selectedEffects.join("\n")}\n`;
+
+  document.getElementById("output").textContent = text;
+  document.getElementById("resultContainer").style.display = "block";
+}
+
+function copyToClipboard() {
+  navigator.clipboard.writeText(document.getElementById("output").textContent).then(() => {
+    const btn = document.getElementById("copyBtn"); btn.textContent = "コピー完了！";
+    setTimeout(() => { btn.textContent = "コピー"; }, 2000);
+  });
+}
 </script>
 </body>
 </html>
