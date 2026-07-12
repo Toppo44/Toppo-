@@ -17,6 +17,7 @@
   button.remove-btn { background-color: #dc3545; }
   button.remove-btn:hover { background-color: #bd2130; }
   .error { color: #b00020; font-size: 0.9em; font-weight: bold; margin-top: 4px; }
+  .notice { color: #555; font-size: 0.85em; margin: 4px 0 0 0; }
   .result-container { position: relative; margin-top: 10px; }
   .result { white-space: pre-wrap; border: 1px solid #0056b3; background-color: #f8f9fa; padding: 15px; border-radius: 4px; font-family: monospace; line-height: 1.5; }
   .copy-btn { position: absolute; top: 10px; right: 10px; background-color: #28a745; }
@@ -75,21 +76,23 @@
 <fieldset>
   <legend>術式規格の割り振り</legend>
   <div class="row">
-    <label>破壊力: <input type="number" id="power" min="0" step="0.1" value="0"></label>
+    <label>破壊力: <input type="number" id="power" step="0.1" value="0"></label>
     <label>物量: <input type="number" id="volume" min="0" step="0.1" value="0"></label>
-    <label>発生速度: <input type="number" id="speed" min="0" step="0.1" value="0"></label>
-    <label>異常性: <input type="number" id="abnormal" min="0" step="0.1" value="0"></label>
-    <label>省エネ: <input type="number" id="eco" min="0" step="0.1" value="0"></label>
+    <label>発生速度: <input type="number" id="speed" step="0.1" value="0"></label>
+    <label>異常性: <input type="number" id="abnormal" step="0.1" value="0"></label>
+    <label>省エネ: <input type="number" id="eco" step="0.1" value="0"></label>
     <label>特殊効果: <input type="number" id="special" min="0" max="15" step="0.1" value="0"></label>
     <label>詠唱: <input type="number" id="chant" min="0" max="20" step="0.1" value="0"></label>
   </div>
+  <!-- ⭕ 【見直し】注意書きを対象項目だけに限定 -->
+  <p class="notice">※ 誤作動防止のため、物量、特殊効果、詠唱に負の数（マイナスの値）は入力できません。</p>
   <p>残りポイント（現在の割り振り可能値）: <strong><span id="remainSpec">-</span></strong></p>
   <div class="error" id="allocError"></div>
 </fieldset>
 
 <!-- 動的特殊効果一覧 -->
 <fieldset>
-  <legend>特殊効果選択（5以上割り振りで解放）</legend>
+  <legend>特殊効果選択（3以上割り振りで解放）</legend>
   <div id="effectsContainer">
     <!-- ここにJavaScriptから動的に効果が挿入されます -->
   </div>
@@ -148,7 +151,6 @@
 /* ==========================================================================
    🔒 セキュリティ設定（パスワードハッシュ・完全修正版）
    ========================================================================== */
-// 「admin123」を完全に小文字でハッシュ化したSHA-256文字列
 const ADMIN_HASH = "240aa35adf21dcae54302666b7a2a411cc14817a4e4e00f540d27a1b3569e09d";
 
 async function sha256(message) {
@@ -159,13 +161,13 @@ async function sha256(message) {
 }
 
 document.getElementById("loginBtn").addEventListener("click", async () => {
-  const input = document.getElementById("adminPassword").value.trim(); // 前後の余計な空白を除去
+  const input = document.getElementById("adminPassword").value.trim();
   const hashedInput = await sha256(input);
   
   if (hashedInput.toLowerCase() === ADMIN_HASH.toLowerCase()) {
     document.getElementById("adminPanel").style.display = "block";
     document.getElementById("adminAuthRow").style.display = "none";
-    document.getElementById("authError").textContent = ""; // エラー初期化
+    document.getElementById("authError").textContent = "";
     renderAdminTable();
   } else {
     document.getElementById("authError").textContent = "パスワードが正しくありません。";
@@ -175,7 +177,6 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
 /* ==========================================================================
    データ管理ロジック
    ========================================================================== */
-// ルールブックが更新された際、デフォルトの初期データをここに直接書き換えて公開できます。
 const DEFAULT_EFFECTS = [
   { name: "追加ダメージ", level: 1, cost: 5 },
   { name: "追加ダメージ", level: 2, cost: 10 },
@@ -184,7 +185,6 @@ const DEFAULT_EFFECTS = [
   { name: "貫通", level: 0, cost: 5 }
 ];
 
-// ローカルストレージ（ブラウザ保存）から読み込み、無ければデフォルトを使用
 let currentEffects = JSON.parse(localStorage.getItem("trpg_effects")) || DEFAULT_EFFECTS;
 
 /* ==========================================================================
@@ -208,7 +208,6 @@ document.getElementById("splitCount").addEventListener("input", autoPierceCheck)
   el.addEventListener("input", () => { validateAllocation(false); updateEffectsUI(); });
 });
 
-// 初期起動処理
 initApp();
 
 function initApp() {
@@ -216,7 +215,6 @@ function initApp() {
   addAttributeRow();
 }
 
-// 効果欄のチェックボックスを動的に生成
 function renderEffectsCheckboxes() {
   const container = document.getElementById("effectsContainer");
   container.innerHTML = "";
@@ -255,7 +253,7 @@ function updateEffectsUI() {
 
   checkboxes.forEach(ch => {
     const label = ch.parentElement;
-    if (sp < 5) {
+    if (sp < 3) {
       ch.checked = false;
       ch.disabled = true;
       label.className = "disabled-label";
@@ -272,7 +270,7 @@ function updateEffectsUI() {
 
 function handleEffectExclusion() {
   const sp = Number(special.value);
-  if (sp < 5) return;
+  if (sp < 3) return;
 
   const checkboxes = [...document.querySelectorAll(".effect")];
   const checkedNames = checkboxes.filter(ch => ch.checked && ch.dataset.level !== "0").map(ch => ch.value);
@@ -352,7 +350,6 @@ function saveAndRefresh() {
   renderEffectsCheckboxes();
 }
 
-// クリップボードに初期データ用JSON文字列をコピー
 function copyJsonData() {
   const jsonStr = JSON.stringify(currentEffects, null, 2);
   navigator.clipboard.writeText(jsonStr).then(() => {
@@ -385,7 +382,11 @@ function addAttributeRow() {
 function updateBaseSpec() {
   const rows = attributesContainer.querySelectorAll(".attr-row");
   let sum = 0, count = 0;
-  rows.forEach(r => { sum += Number(r.querySelector("input").value); count++; });
+  rows.forEach(r => {
+    const inputEl = r.querySelector("input");
+    if (Number(inputEl.value) < 0) inputEl.value = 0;
+    sum += Number(inputEl.value); count++;
+  });
   if (count === 0) {
     document.getElementById("attrAvg").textContent = "-"; document.getElementById("baseSpec").textContent = "-"; return;
   }
@@ -406,6 +407,11 @@ function handleAttackFormChange() {
 }
 
 function validateAllocation(showWarning = true) {
+  // ⭕ 【修正】「物量」「特殊効果」「詠唱」の3つの項目だけ、マイナス入力時に0に補正する
+  [volume, special, chant].forEach(el => {
+    if (Number(el.value) < 0) el.value = 0;
+  });
+
   const spec = Number(document.getElementById("baseSpec").textContent);
   const remainSpan = document.getElementById("remainSpec");
   if (isNaN(spec)) { remainSpan.textContent = "-"; return false; }
@@ -461,11 +467,14 @@ function generateTemplate() {
   const reqVol = Math.floor(v * (1 + materialMod));
   const consume = Math.floor((p + v * 2 + s + a - e / 1.5) * (1 + consumeMod));
   const finalPower = `${Math.floor(p + v)}d${basePower % 1 === 0 ? basePower : basePower.toFixed(2)} × ${(1 + sp / 10).toFixed(2)}`;
-  const difficulty = Math.floor(-a * 10 - 10 * handleMod);
+  
+  const difficulty = Math.floor(-a * 5 - 10 * handleMod);
+  const dodgeDifficulty = Math.floor(difficulty - s * 10);
+
   const selectedEffects = [...document.querySelectorAll(".effect")].filter(e => e.checked).map(e => `・${e.value}${e.dataset.level !== "0" ? ` Lv${e.dataset.level}` : ""}`);
 
   let text = `【技作成テンプレート(${name})】\n種別: ${type}／${form}／${shot}\n属性: ${attrs}\n初期値: ${init}\n行動消費値: 2 ＋ (${c * 3})〔分配消費〕\n`;
-  text += `貫通: ${pierceInfo.pierce ? "可" : "不可"}／補正値: ${pierceInfo.pierceMod}\n必要物量: ${reqVol}\n消費値: ${consume}\n最終威力: (${finalPower})\n対処難易度: ${difficulty}\n`;
+  text += `貫通: ${pierceInfo.pierce ? "可" : "不可"}／補正値: ${pierceInfo.pierceMod}\n必要物量: ${reqVol}\n消費値: ${consume}\n最終威力: (${finalPower})\n対処難易度: ${difficulty} (回避時: ${dodgeDifficulty})\n`;
   text += `効果一覧\n・【デフォルト】${defaultEffect}\n${selectedEffects.join("\n")}\n`;
 
   document.getElementById("output").textContent = text;
